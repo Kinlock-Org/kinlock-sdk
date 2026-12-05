@@ -24,6 +24,11 @@ const ConfigSchema = z.object({
   REGISTRY_DIR: z.string().min(1).optional(),
   REGISTRY_SYNC_MS: z.coerce.number().int().positive().default(60_000),
   PORT: z.coerce.number().int().positive().default(3001),
+  /**
+   * Reverse-proxy hops to trust for the client IP (rate limiting). 1 in front of the
+   * platform proxy; 0 only when the service is directly reachable and nothing sets XFF.
+   */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(1),
 });
 
 export type Config = z.infer<typeof ConfigSchema>;

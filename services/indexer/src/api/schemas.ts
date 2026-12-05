@@ -27,7 +27,7 @@ const limit = z.coerce.number().int().min(1).max(MAX_LIMIT).default(50);
 export const LocksQuery = z.object({
   sender: address.optional(),
   payee_id: hex32.optional(),
-  /** Locks with this reference hash (duplicate-reference preflight, with payee_id). */
+  /** Locks with this reference hash. Must be paired with payee_id or sender. */
   ref_hash: hex32.optional(),
   state: z.enum(LOCK_STATES).optional(),
   limit,

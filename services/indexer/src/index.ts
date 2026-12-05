@@ -40,7 +40,10 @@ if (!config.REGISTRY_DIR) log.warn("REGISTRY_DIR unset: payees will have no disp
 await joinRegistry();
 const registryTimer = setInterval(joinRegistry, config.REGISTRY_SYNC_MS);
 
-const app = buildServer({ db, latestLedger, maxLagLedgers: config.MAX_LAG_LEDGERS });
+const app = buildServer(
+  { db, latestLedger, maxLagLedgers: config.MAX_LAG_LEDGERS },
+  { trustProxy: config.TRUST_PROXY },
+);
 await app.listen({ port: config.PORT, host: "0.0.0.0" });
 
 const poller = runPoller({
