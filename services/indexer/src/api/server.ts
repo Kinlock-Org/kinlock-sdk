@@ -53,12 +53,21 @@ export function createRateLimiter(
 
 export function buildServer(
   deps: ApiDeps,
-  opts: { logger?: boolean; rateLimiter?: RateLimiter } = {},
+  opts: { logger?: boolean; rateLimiter?: RateLimiter; trustProxy?: boolean | number } = {},
 ): FastifyInstance {
   // Off by default: Fastify's default logger writes every request URL, and search
   // queries (payee names, addresses) must not end up in logs (indexer/src/index.ts
   // starts the process with its own pino logger).
-  const app = Fastify({ logger: opts.logger ?? false });
+  //
+  // trustProxy: the service runs behind the platform's reverse proxy, so req.ip would
+  // otherwise be the proxy's own address and every client would share one bucket.
+  // Fastify v5 ignores a numeric trustProxy, so express hops as a trust function: with
+  // "trust one hop" only the socket is trusted, and req.ip is the address the proxy
+  // appended (the rightmost XFF entry), never a spoofed prefix a client prepended.
+  const hops = opts.trustProxy ?? 1;
+  const trustProxy =
+    typeof hops === "number" ? (_address: string, hop: number) => hop < hops : hops;
+  const app = Fastify({ logger: opts.logger ?? false, trustProxy });
   const limiter = opts.rateLimiter ?? createRateLimiter();
 
   app.addHook("onRequest", async (req, reply) => {

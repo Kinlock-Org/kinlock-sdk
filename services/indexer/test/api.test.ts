@@ -208,6 +208,33 @@ describe("public list API hardening", () => {
     expect(third.json()).toMatchObject({ error: "rate_limited" });
   });
 
+  it("keys the limit on the forwarded client IP, not the proxy socket", async () => {
+    const limited = buildServer(
+      { db, latestLedger: async () => indexedLedger + 3, maxLagLedgers: 10 },
+      {
+        logger: false,
+        trustProxy: 1,
+        rateLimiter: createRateLimiter({ max: 1, windowMs: 60_000 }),
+      },
+    );
+    const hit = (clientIp: string) =>
+      limited.inject({
+        method: "GET",
+        url: "/payees?limit=1",
+        remoteAddress: "10.0.0.5", // the proxy's own address, shared by every client
+        headers: { "x-forwarded-for": clientIp },
+      });
+    expect((await hit("203.0.113.1")).statusCode).toBe(200);
+    // The same client is limited ...
+    expect((await hit("203.0.113.1")).statusCode).toBe(429);
+    // ... while another client behind the same proxy keeps its own bucket.
+    expect((await hit("203.0.113.2")).statusCode).toBe(200);
+    // A client-prepended, spoofed XFF entry is ignored: only the hop the proxy appended
+    // counts, so 203.0.113.2 stays limited rather than resetting under a fake address.
+    expect((await hit("198.51.100.9, 203.0.113.2")).statusCode).toBe(429);
+    expect((await hit("198.51.100.9, 203.0.113.3")).statusCode).toBe(200);
+  });
+
   it("never rate limits the health check", async () => {
     const limited = buildServer(
       { db, latestLedger: async () => indexedLedger + 3, maxLagLedgers: 10 },
