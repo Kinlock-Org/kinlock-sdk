@@ -106,12 +106,22 @@ async function storeEvent(db: Db, event: DecodedEvent): Promise<boolean> {
   return inserted.length === 1;
 }
 
+/**
+ * Only the fields the API serves are persisted. Sender, payee, payout and ref hash stay in
+ * chain_events' columns or out of the database entirely: keeping the full event payload would
+ * build a durable sender→payee→payout linkage graph the app deliberately avoids (C4).
+ */
+const STORED_PAYLOAD_FIELDS = ["amount", "idx", "reason", "schema_version"] as const;
+
 /** The decoded event as JSON: bigints become decimal strings (never numbers). */
 function toJson(event: DecodedEvent): unknown {
+  const payload: Record<string, unknown> = { key: event.key };
+  for (const field of STORED_PAYLOAD_FIELDS) {
+    const value = event.payload[field];
+    if (value !== undefined) payload[field] = value;
+  }
   return JSON.parse(
-    JSON.stringify({ id: event.id, key: event.key, ...event.payload }, (_, v) =>
-      typeof v === "bigint" ? v.toString() : v,
-    ),
+    JSON.stringify(payload, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
   );
 }
 
