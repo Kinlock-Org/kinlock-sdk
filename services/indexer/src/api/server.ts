@@ -10,7 +10,10 @@ import { lockRoutes } from "./routes/locks.js";
 import { payeeRoutes } from "./routes/payees.js";
 
 export function buildServer(deps: ApiDeps, opts: { logger?: boolean } = {}): FastifyInstance {
-  const app = Fastify({ logger: opts.logger ?? true });
+  // Off by default: Fastify's default logger writes every request URL, and search
+  // queries (payee names, addresses) must not end up in logs (indexer/src/index.ts
+  // starts the process with its own pino logger).
+  const app = Fastify({ logger: opts.logger ?? false });
   app.register(healthRoutes(deps));
   app.register(eventRoutes(deps));
   app.register(lockRoutes(deps));
