@@ -192,6 +192,25 @@ describe("verifyReceipt, tier 2 (lock state)", () => {
     });
   });
 
+  it("rejects a lock whose payee or payout is not the expected one", async () => {
+    indexed = { status: 200, body: releasedRow };
+    // A compromised indexer could point at another lock with the same amount; the caller's
+    // expected payee/payout closes that.
+    expect(
+      (await verifyReceipt(config, { txHash: TX, eventIndex: 1, payeeId: "11".repeat(32) }))
+        .reason,
+    ).toBe("mismatch");
+    expect(
+      (
+        await verifyReceipt(config, {
+          txHash: TX,
+          eventIndex: 1,
+          payout: "GBBUI4N57S3TBUZTUKQPKWY5DERT2ZHQN4LLQZ747W7CD5HU3FGHWDH3",
+        })
+      ).reason,
+    ).toBe("mismatch");
+  });
+
   it("reports a mismatch when the chain contradicts the indexer", async () => {
     indexed = {
       status: 200,

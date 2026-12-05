@@ -26,6 +26,10 @@ export type ReceiptKind = "Released" | "Refunded" | "Declined";
 export interface ReceiptRef {
   txHash: string;
   eventIndex: number;
+  /** Optional: fail when the confirmed lock's payee differs (tier 2). */
+  payeeId?: string;
+  /** Optional: fail when the confirmed lock's payout snapshot differs (tier 2). */
+  payout?: Address;
 }
 
 /** What the chain confirms. Fields not confirmed by the tier used are absent. */
@@ -180,6 +184,11 @@ async function lockState(config: KinlockConfig, ref: ReceiptRef): Promise<Verify
   const lock = await getLock(config, lockId);
   // The lock entry has expired from chain state: only an archive could confirm it (tier 3).
   if (!lock) return outcome("unverifiable", { kind });
+  // The indexer chose which lock to look at. When the caller names the expected payee or
+  // payout, a compromised or buggy indexer cannot point the receipt at another lock that
+  // happens to have the same amount.
+  if (ref.payeeId && lock.payeeId !== ref.payeeId) return outcome("mismatch", { kind });
+  if (ref.payout && lock.payout !== ref.payout) return outcome("mismatch", { kind });
 
   if (kind === "Released") {
     const idx = event.payload.idx;
