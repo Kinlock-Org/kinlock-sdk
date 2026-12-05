@@ -49,6 +49,14 @@ export function lockRoutes({ db }: ApiDeps) {
     app.get("/locks", async (req, reply) => {
       const q = parseOr400(LocksQuery, req.query, reply);
       if (!q) return;
+      // A bare ref_hash lookup is a free "who was paid with this reference" oracle. Require
+      // it to be scoped to one sender or payee (the app's pending-send recovery does both).
+      if (q.ref_hash && !q.payee_id && !q.sender) {
+        return reply.code(400).send({
+          error: "invalid_query",
+          message: "ref_hash requires payee_id or sender",
+        });
+      }
       const where: SQL[] = [];
       if (q.sender) where.push(eq(locks.sender, q.sender));
       if (q.payee_id) where.push(eq(locks.payeeId, q.payee_id));

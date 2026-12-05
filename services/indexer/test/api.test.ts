@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildServer } from "../src/api/server.js";
+import { buildServer, createRateLimiter } from "../src/api/server.js";
 import type { Db } from "../src/db/client.js";
 import { ingestBatch } from "../src/ingest/poller.js";
 import { syncRegistry } from "../src/registry/sync.js";
@@ -190,6 +190,43 @@ describe("GET /health", () => {
     });
     expect(status).toBe(503);
     expect(body).toMatchObject({ status: "unknown", latestLedger: null, indexedLedger });
+  });
+});
+
+describe("public list API hardening", () => {
+  it("429s past the per-client limit and sets Retry-After", async () => {
+    const limited = buildServer(
+      { db, latestLedger: async () => indexedLedger + 3, maxLagLedgers: 10 },
+      { logger: false, rateLimiter: createRateLimiter({ max: 2, windowMs: 60_000 }) },
+    );
+    const hit = () => limited.inject({ method: "GET", url: "/payees?limit=1" });
+    expect((await hit()).statusCode).toBe(200);
+    expect((await hit()).statusCode).toBe(200);
+    const third = await hit();
+    expect(third.statusCode).toBe(429);
+    expect(Number(third.headers["retry-after"])).toBeGreaterThan(0);
+    expect(third.json()).toMatchObject({ error: "rate_limited" });
+  });
+
+  it("never rate limits the health check", async () => {
+    const limited = buildServer(
+      { db, latestLedger: async () => indexedLedger + 3, maxLagLedgers: 10 },
+      { logger: false, rateLimiter: createRateLimiter({ max: 1 }) },
+    );
+    for (let i = 0; i < 5; i++) {
+      expect((await limited.inject({ method: "GET", url: "/health" })).statusCode).toBe(200);
+    }
+  });
+
+  it("refuses a bare ref_hash lookup (no free payee/address oracle)", async () => {
+    const { status, body } = await get(`/locks?ref_hash=${KE}`);
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ error: "invalid_query" });
+  });
+
+  it("allows ref_hash when scoped to a payee or sender", async () => {
+    expect((await get(`/locks?ref_hash=${KE}&payee_id=${PH}`)).status).toBe(200);
+    expect((await get(`/locks?ref_hash=${KE}&sender=${SENDER}`)).status).toBe(200);
   });
 });
 
