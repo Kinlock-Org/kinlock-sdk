@@ -179,8 +179,11 @@ async function indexerGet<T>(
   path: string,
   schema: z.ZodType<T>,
 ): Promise<T> {
+  // A hung indexer must degrade to "unknown", not stall the send form forever. The
+  // caller (settle) turns the AbortError into an unknown result.
   const response = await fetch(new URL(path, config.indexerUrl), {
     headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) throw new Error(`indexer ${path}: HTTP ${response.status}`);
   return schema.parse(await response.json());
