@@ -10,6 +10,7 @@
     "dev": "tsx watch src/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "reconcile": "node dist/reconcile/cli.js",
     "start": "node dist/db/migrate.js && node dist/index.js"
   },
   "dependencies": {
