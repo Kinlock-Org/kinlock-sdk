@@ -120,9 +120,7 @@ function toJson(event: DecodedEvent): unknown {
     const value = event.payload[field];
     if (value !== undefined) payload[field] = value;
   }
-  return JSON.parse(
-    JSON.stringify(payload, (_, v) => (typeof v === "bigint" ? v.toString() : v)),
-  );
+  return JSON.parse(JSON.stringify(payload, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
 }
 
 export interface PollerOptions extends IngestDeps {

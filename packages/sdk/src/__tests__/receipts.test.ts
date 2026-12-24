@@ -197,8 +197,7 @@ describe("verifyReceipt, tier 2 (lock state)", () => {
     // A compromised indexer could point at another lock with the same amount; the caller's
     // expected payee/payout closes that.
     expect(
-      (await verifyReceipt(config, { txHash: TX, eventIndex: 1, payeeId: "11".repeat(32) }))
-        .reason,
+      (await verifyReceipt(config, { txHash: TX, eventIndex: 1, payeeId: "11".repeat(32) })).reason,
     ).toBe("mismatch");
     expect(
       (

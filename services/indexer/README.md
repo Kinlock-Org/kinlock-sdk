@@ -60,3 +60,37 @@ changes apply on the next restart.
 - API: https://indexer-production-705a.up.railway.app (`/health`, `/locks`, `/payees`).
 - Deployed 2026-10-07 from `main` at the sdk#11 merge, contract
   `CCSHDQFRYFC3AHV5NE6ULQW6X2CMG5RPANBORDXJGSUD6UKECASJQBRI`, registry `fixtures/`.
+
+
+## Chain-vs-DB reconciliation (`pnpm --filter @kinlock/indexer reconcile`)
+
+Read-only verification job (`src/reconcile/`) that samples indexed `locks` and `tranches` rows
+from Postgres, simulates `get_lock` on Soroban RPC, compares immutable snapshots, balances,
+lock state, and tranche release flags, and prints a structured JSON `ReconcileReport` to stdout.
+It performs **zero writes** to Postgres or the chain.
+
+### Exit codes & alerting
+
+- `0` — all sampled locks match on-chain state (or forward-only chain progress falls inside the
+  eventual-consistency lag grace window).
+- `1` — one or more mismatches were detected (`report.ok === false`), or configuration/RPC failed.
+  Cron jobs and Railway scheduled tasks alert directly on non-zero exit and pino `"level":50` logs.
+
+### Manual & scheduled execution
+
+```bash
+# One-shot check (suitable for cron / Railway cron / pre-release verification):
+pnpm --filter @kinlock/indexer build
+RECONCILE_SAMPLE_SIZE=25 RECONCILE_STRATEGY=recent pnpm --filter @kinlock/indexer reconcile
+
+# Continuous periodic check every 5 minutes (300000 ms):
+RECONCILE_INTERVAL_MS=300000 pnpm --filter @kinlock/indexer reconcile
+```
+
+Optional environment variables:
+- `RECONCILE_SAMPLE_SIZE` (`1..200`, default `25`): bounded sample size per run.
+- `RECONCILE_STRATEGY` (`recent` | `range` | `random`, default `recent`).
+- `RECONCILE_START_LOCK_ID` (optional `u64` bigint when `RECONCILE_STRATEGY=range`).
+- `RECONCILE_GRACE_LEDGERS` (default `12`) and `RECONCILE_GRACE_SECONDS` (default `60`):
+  grace window so not-yet-ingested forward chain transitions during normal polling lag are
+  counted in `skippedWithinGrace` rather than false-positive alerts.
